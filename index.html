@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cat Center UI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
+<style>
+:root {
+  --bg: #050505;
+  --btn1: #ff6b5f;
+  --btn2: #83e065;
+  --btn3: #18c2b6;
+  --containerWidth: 840px;
+  --gapButtons: 32px;
+  --borderRadiusButton: 24px;
+  --buttonWidth: 180px;
+  --buttonHeight: 48px;
+  --iconDiameter: 220px;
+  --paddingIcon: 36px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  color: #fff;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.container {
+  width: var(--containerWidth);
+  text-align: center;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: var(--gapButtons);
+  margin-top: 80px;
+}
+
+.btn {
+  width: var(--buttonWidth);
+  height: var(--buttonHeight);
+  border-radius: var(--borderRadiusButton);
+  font-size: 18px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  color: #fff;
+}
+
+.btn:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0,0,0,0.35);
+}
+
+.withdraw { background: var(--btn1); }
+.auto { background: var(--btn2); position: relative; }
+.balance { background: var(--btn3); }
+
+.countdown-badge {
+  display:none;
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  background: red;
+  color: #fff;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 4px 8px;
+  border-radius: 12px;
+}
+
+.icon-wrapper {
+  margin-top: 80px;
+  width: var(--iconDiameter);
+  height: var(--iconDiameter);
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.icon-wrapper img {
+  width: calc(var(--iconDiameter) - var(--paddingIcon));
+  height: calc(var(--iconDiameter) - var(--paddingIcon));
+  border-radius: 50%;
+  z-index: 2;
+}
+
+.icon-wrapper::after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  animation: ping 1.5s infinite;
+  z-index: 1;
+}
+
+@keyframes ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="buttons">
+    <button class="btn withdraw" onclick="withdraw()">Withdraw</button>
+    <div style="position: relative; display: inline-block;">
+      <button class="btn auto" onclick="toggleAutoClick()">Auto Click</button>
+      <span id="countdown" class="countdown-badge">2:00</span>
+    </div>
+    <button class="btn balance" id="balance">Balance Ton 0.0</button>
+  </div>
+
+  <!-- صورة Logo مع Ping -->
+  <div class="icon-wrapper" id="cat-icon">
+    <img src="logo.png" alt="Logo">
+  </div>
+</div>
+
+<script>
+// استرجاع الرصيد من التخزين المحلي
+let balance = parseFloat(localStorage.getItem("balance") || "0");
+updateBalanceDisplay();
+
+let autoClick = false;
+let interval = null;
+
+function updateBalanceDisplay() {
+  document.getElementById("balance").innerText = `Balance Ton ${balance.toFixed(9)}`;
+  localStorage.setItem("balance", balance.toFixed(9));
+}
+
+function startAutoClick(remainingTime) {
+  if (autoClick) return;
+  autoClick = true;
+  const countdownEl = document.getElementById("countdown");
+  countdownEl.style.display = "inline-block";
+
+  const endTime = Date.now() + remainingTime;
+  localStorage.setItem("autoclick_endtime", endTime);
+
+  interval = setInterval(() => {
+    balance += 0.000000005;
+    updateBalanceDisplay();
+
+    let now = Date.now();
+    let remaining = endTime - now;
+    if (remaining < 0) remaining = 0;
+
+    let minutes = Math.floor(remaining / 60000);
+    let seconds = Math.floor((remaining % 60000) / 1000);
+    countdownEl.innerText = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+    if (remaining <= 0) {
+      clearInterval(interval);
+      autoClick = false;
+      countdownEl.style.display = "none";
+      localStorage.removeItem("autoclick_endtime");
+      alert("Auto Click stopped after 2 minutes.");
+    }
+  }, 1000);
+}
+
+function toggleAutoClick() {
+  const endTimeStored = localStorage.getItem("autoclick_endtime");
+  if (endTimeStored) return; // إذا كان يعمل بالفعل حسب التخزين
+
+  startAutoClick(2 * 60 * 1000); // دقيقتين
+}
+
+function withdraw() {
+  const address = prompt("Enter your TON wallet address:");
+  if (!address) return;
+  const amount = parseFloat(prompt("Enter amount to withdraw (minimum 0.05 TON):"));
+  if (isNaN(amount) || amount < 0.05) {
+    alert("Minimum withdraw is 0.05 TON");
+    return;
+  }
+  if (amount > balance) {
+    alert("Insufficient balance");
+    return;
+  }
+  balance -= amount;
+  updateBalanceDisplay();
+  alert(`Withdrawal request of ${amount} TON to address ${address} submitted.`);
+}
+
+// عند تحميل الصفحة: تحقق إذا كان Auto Click يعمل
+window.addEventListener("load", () => {
+  const endTimeStored = localStorage.getItem("autoclick_endtime");
+  if (endTimeStored) {
+    let remaining = parseInt(endTimeStored) - Date.now();
+    if (remaining > 0) startAutoClick(remaining);
+    else localStorage.removeItem("autoclick_endtime");
+  }
+});
+</script>
+</body>
+</html>
